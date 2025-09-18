@@ -1,0 +1,10 @@
+Django==4.2
+djangorestframework
+django-cors-headers
+sentence-transformers
+chromadb
+transformers
+pypdf
+python-docx
+gunicorn
+llama-cpp-python==0.1.86

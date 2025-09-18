@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset='utf-8'/>
+    <title>RAG Chat (Render-ready)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+      body { background:#f6f9fb; }
+      .chat-box { height:60vh; overflow:auto; background:white; padding:16px; border-radius:8px; border:1px solid #e9eef6; }
+      .msg-user { text-align:right; }
+      .msg-ai { text-align:left; }
+      .meta { font-size:12px; color:#6b7280; }
+    </style>
+  </head>
+  <body class="p-4">
+    <div class="container">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>RAG Chat — Render demo</h3>
+        <div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="mode" id="modeRag" value="rag" checked>
+            <label class="form-check-label" for="modeRag">Doc RAG</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="mode" id="modeGen" value="general">
+            <label class="form-check-label" for="modeGen">General</label>
+          </div>
+        </div>
+      </div>
+      <div class="mb-2">
+        <form id="uploadForm" class="d-flex gap-2">
+          <input id="fileInput" class="form-control" type="file" accept=".pdf,.txt,.docx">
+          <button class="btn btn-primary" id="uploadBtn" type="submit">Upload</button>
+        </form>
+      </div>
+      <div class="chat-box mb-3" id="chatWindow"></div>
+      <div class="d-flex gap-2">
+        <input id="question" class="form-control" placeholder="Ask anything...">
+        <button id="askBtn" class="btn btn-success">Ask</button>
+      </div>
+    </div>
+    <script>
+      async function uploadFile(file) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/upload/', { method:'POST', body: fd });
+        return res.json();
+      }
+      async function askQuestion(q, mode) {
+        const res = await fetch('/api/chat/', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({question: q, mode: mode}) });
+        return res.json();
+      }
+      const chatWindow = document.getElementById('chatWindow');
+      function addMessage(text, who='ai') {
+        const div = document.createElement('div');
+        div.className = 'mb-2 ' + (who==='user' ? 'msg-user' : 'msg-ai');
+        div.innerHTML = `<div class="meta">${who==='user' ? 'You' : 'AI'}</div><div class="p-2 ${who==='user' ? 'bg-primary text-white' : 'bg-light'} rounded">${text.replace(/\n/g,'<br/>')}</div>`;
+        chatWindow.appendChild(div);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+      }
+      document.getElementById('uploadForm').addEventListener('submit', async (e)=>{
+        e.preventDefault();
+        const f = document.getElementById('fileInput').files[0];
+        if(!f) return alert('Pick a file');
+        addMessage('Uploading: '+f.name, 'user');
+        const res = await uploadFile(f);
+        if(res && res.id) addMessage('Uploaded: '+(res.original_name||res.file), 'ai');
+        else addMessage('Upload failed: '+JSON.stringify(res), 'ai');
+      });
+      document.getElementById('askBtn').addEventListener('click', async ()=>{
+        const q = document.getElementById('question').value.trim();
+        if(!q) return;
+        const mode = document.querySelector('input[name="mode"]:checked').value;
+        addMessage(q, 'user');
+        addMessage('...', 'ai');
+        const res = await askQuestion(q, mode==='rag' ? 'doc' : 'general');
+        const nodes = chatWindow.querySelectorAll('.mb-2');
+        const last = nodes[nodes.length-1];
+        if(res.answer) last.innerHTML = `<div class="meta">AI</div><div class="p-2 bg-light rounded">${res.answer.replace(/\n/g,'<br/>')}</div>`;
+        else last.innerHTML = `<div class="meta">AI</div><div class="p-2 bg-light rounded">Error: ${JSON.stringify(res)}</div>`;
+      });
+      document.getElementById('question').addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('askBtn').click(); } });
+    </script>
+  </body>
+</html>
